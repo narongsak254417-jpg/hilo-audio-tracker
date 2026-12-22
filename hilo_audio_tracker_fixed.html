@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>ไฮโล Audio Tracker</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--card:#1b2940;--muted:#9fb0c8;--accent:#48d6b5;--line:#30415b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101827,#17253b);font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;color:#f4f7fb;min-height:100vh}
+main{max-width:560px;margin:auto;padding:22px 16px 40px}.top{text-align:center;margin:8px 0 20px}.dice{font-size:42px}.top h1{font-size:25px;margin:5px 0}.sub{color:var(--muted);font-size:14px}
+.card{background:rgba(27,41,64,.96);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 10px 30px #0002}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:14px}.dot{width:10px;height:10px;border-radius:50%;background:#77869b}.dot.live{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.meter{height:13px;background:#0c1422;border-radius:20px;overflow:hidden;margin:13px 0 7px}.bar{height:100%;width:0;background:linear-gradient(90deg,#48d6b5,#f5c451,#ff7b72);transition:width .08s}
+.reading{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}button{border:0;border-radius:13px;padding:14px 10px;font-size:16px;font-weight:700;color:#071a1a;background:var(--accent)}button.secondary{background:#34445e;color:#f4f7fb}button:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#111d30;border-radius:13px;padding:13px}.stat strong{display:block;font-size:25px;margin-top:4px}.label{font-size:12px;color:var(--muted)}
+.result{text-align:center;padding:10px}.result .big{font-size:29px;font-weight:800;margin:6px}.result p{font-size:13px;color:var(--muted);margin:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}
+.note{font-size:12px;line-height:1.6;color:#aebbd0}.warn{border-left:3px solid #f5c451;padding-left:10px}.foot{text-align:center;color:#71829c;font-size:11px;margin-top:20px}
+</style>
+</head>
+<body>
+<main>
+ <header class="top"><div class="dice">🎲 🎲 🎲</div><h1>ไฮโล Audio Tracker</h1><div class="sub">ตัวช่วยจับเสียงเขย่าและเสียงลูกเต๋าตก</div></header>
+ <section class="card">
+  <div class="status"><span id="dot" class="dot"></span><span id="status">ยังไม่ได้เปิดไมโครโฟน</span></div>
+  <div class="meter"><div id="bar" class="bar"></div></div>
+  <div class="reading"><span>ระดับเสียง</span><span id="level">0%</span></div>
+  <div class="buttons">
+   <button id="start">🎤 เปิดไมโครโฟน</button>
+   <button id="stop" class="secondary" disabled>หยุดฟัง</button>
+  </div>
+  <div class="buttons">
+   <button id="round" class="secondary" disabled>บันทึกรอบนี้</button>
+   <button id="reset" class="secondary">ล้างสถิติ</button>
+  </div>
+ </section>
+ <section class="card">
+  <h3 style="margin:0 0 12px">📊 ผลตรวจจับเสียง</h3>
+  <div class="grid">
+   <div class="stat"><span class="label">เสียงกระแทกที่ตรวจพบ</span><strong id="hits">0</strong></div>
+   <div class="stat"><span class="label">เวลาที่ฟัง</span><strong id="duration">0.0s</strong></div>
+   <div class="stat"><span class="label">ระดับเสียงสูงสุด</span><strong id="max">0%</strong></div>
+   <div class="stat"><span class="label">สถานะเสียง</span><strong id="sound" style="font-size:18px">เงียบ</strong></div>
+  </div>
+  <div class="result"><div class="big" id="interpret">รอเสียงลูกเต๋า…</div><p id="detail">กดเปิดไมโครโฟน แล้ววางมือถือใกล้ถ้วยไฮโล</p></div>
+ </section>
+ <section class="card">
+  <h3 style="margin:0 0 10px">🎯 ความน่าจะเป็นตามทฤษฎี</h3>
+  <div class="grid">
+   <div class="stat"><span class="label">สูง (11–17 ไม่ใช่ตอง)</span><strong>48.61%</strong></div>
+   <div class="stat"><span class="label">ต่ำ (4–10 ไม่ใช่ตอง)</span><strong>48.61%</strong></div>
+  </div>
+  <p class="note">ตองมีโอกาส 2.78% และกติกาบางวงอาจตัดสินต่างกัน ตัวเลขนี้เป็นโอกาสทางคณิตศาสตร์ของลูกเต๋ายุติธรรม 3 ลูก ไม่ใช่การทำนายจากเสียง</p>
+ </section>
+ <section class="card">
+  <h3 style="margin:0 0 10px">📝 ประวัติรอบที่บันทึก</h3>
+  <div id="empty" class="note">ยังไม่มีรอบที่บันทึก</div>
+  <table id="history" hidden><thead><tr><th>รอบ</th><th>เสียงกระแทก</th><th>เสียงสูงสุด</th><th>เวลา</th></tr></thead><tbody id="rows"></tbody></table>
+ </section>
+ <section class="card warn"><b>ข้อจำกัดสำคัญ</b><p class="note">ไมโครโฟนตรวจจับได้เพียงความดังและจังหวะเสียง ไม่สามารถอ่านแต้มบนหน้าลูกเต๋าจากเสียงได้อย่างน่าเชื่อถือ จึงไม่แสดงแต้ม 3 ลูกหรือฟันธงสูง–ต่ำจากเสียง ผลอาจถูกรบกวนจากเสียงพูด เพลง และเสียงรอบข้าง</p><p class="note">การเปิดไมโครโฟนบนมือถือจำเป็นต้องเปิดหน้าเว็บผ่าน HTTPS และอนุญาตสิทธิ์ไมโครโฟนทั้งใน Android และเบราว์เซอร์ หากเบราว์เซอร์ Vivo ยังเปิดไม่ได้ ให้ลองเปิดลิงก์ HTTPS เดียวกันใน Google Chrome</p></section>
+ <div class="foot">ทำงานภายในเบราว์เซอร์ · ไม่ส่งเสียงไปยังเซิร์ฟเวอร์</div>
+</main>
+<script>
+let stream=null,ctx=null,analyser=null,raf=0,startAt=0,elapsed=0,hits=0,maxLevel=0,lastHit=0,historyCount=0;
+const $=id=>document.getElementById(id);
+function setStatus(t,live){$('status').textContent=t;$('dot').classList.toggle('live',!!live)}
+async function start(){
+ $('start').disabled=true;
+ try{
+  // Mobile browsers expose getUserMedia only in a secure context (HTTPS or localhost).
+  if(!window.isSecureContext){throw new Error('หน้านี้ไม่ใช่ HTTPS ที่ปลอดภัย กรุณาเปิดลิงก์ https:// ของแอป ไม่ใช่ไฟล์ในเครื่องหรือหน้าเว็บฝัง');}
+  const gum=navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  if(!gum) throw new Error('เบราว์เซอร์นี้ไม่รองรับการเปิดไมโครโฟน กรุณาเปิดลิงก์เดียวกันด้วย Google Chrome');
+  // Start with basic audio constraints for better compatibility with Vivo browser.
+  try{stream=await gum.call(navigator.mediaDevices,{audio:true,video:false});}
+  catch(firstError){
+   if(firstError.name==='OverconstrainedError' || firstError.name==='ConstraintNotSatisfiedError'){
+    stream=await gum.call(navigator.mediaDevices,{audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+   } else {throw firstError;}
+  }
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx) throw new Error('เบราว์เซอร์ไม่รองรับระบบวิเคราะห์เสียง');
+  ctx=new AudioCtx();await ctx.resume();
+  analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.25;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  startAt=performance.now();elapsed=0;hits=0;maxLevel=0;lastHit=0;
+  $('hits').textContent='0';$('max').textContent='0%';$('duration').textContent='0.0s';
+  $('start').disabled=true;$('stop').disabled=false;$('round').disabled=false;setStatus('กำลังฟังเสียง…',true);
+  $('detail').textContent='เปิดไมโครโฟนสำเร็จ วางมือถือใกล้ถ้วยไฮโล';
+  loop();
+ }catch(e){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  if(ctx){try{await ctx.close();}catch(_){}ctx=null;}
+  let msg=e.message||'เกิดข้อผิดพลาด';
+  if(e.name==='NotAllowedError'||e.name==='PermissionDeniedError') msg='เบราว์เซอร์หรือ Android ปฏิเสธสิทธิ์ไมโครโฟน: อนุญาตไมโครโฟนให้เว็บไซต์และให้แอปเบราว์เซอร์ในการตั้งค่ามือถือ แล้วโหลดหน้าใหม่';
+  else if(e.name==='NotFoundError'||e.name==='DevicesNotFoundError') msg='ไม่พบไมโครโฟนบนอุปกรณ์';
+  else if(e.name==='NotReadableError'||e.name==='TrackStartError') msg='ไมโครโฟนกำลังถูกใช้งานโดยแอปอื่น ให้ปิดแอปที่ใช้ไมค์แล้วลองใหม่';
+  else if(e.name==='SecurityError') msg='เบราว์เซอร์บล็อกไมโครโฟน กรุณาใช้เว็บไซต์ HTTPS และอนุญาตสิทธิ์ไมโครโฟน';
+  setStatus('เปิดไมโครโฟนไม่สำเร็จ',false);$('detail').textContent=msg;$('start').disabled=false;
+ }
+}
+function loop(){
+ const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);
+ let sum=0;for(let i=0;i<data.length;i++){let v=(data[i]-128)/128;sum+=v*v;}
+ let rms=Math.sqrt(sum/data.length),pct=Math.min(100,Math.round(rms*320));
+ maxLevel=Math.max(maxLevel,pct);
+ const now=performance.now();
+ if(pct>17 && now-lastHit>230){hits++;lastHit=now;$('hits').textContent=hits;}
+ $('bar').style.width=pct+'%';$('level').textContent=pct+'%';$('max').textContent=maxLevel+'%';
+ $('duration').textContent=((now-startAt)/1000).toFixed(1)+'s';
+ $('sound').textContent=pct>25?'ดังมาก':pct>10?'มีเสียง':'เงียบ';
+ $('interpret').textContent=pct>17?'🔊 กำลังตรวจพบเสียง':'👂 กำลังรอฟังเสียง';
+ $('detail').textContent='ตรวจพบจังหวะเสียงกระแทกสะสม '+hits+' ครั้ง (เป็นค่าประมาณ)';
+ raf=requestAnimationFrame(loop);
+}
+function stop(){
+ if(raf)cancelAnimationFrame(raf);raf=0;
+ if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+ if(ctx){ctx.close();ctx=null;}
+ $('start').disabled=false;$('stop').disabled=true;$('round').disabled=true;setStatus('หยุดฟังแล้ว',false);
+ $('interpret').textContent='หยุดการตรวจจับ';$('detail').textContent='กดเปิดไมโครโฟนเพื่อเริ่มรอบใหม่';
+}
+function saveRound(){
+ historyCount++;let tr=document.createElement('tr');
+ [historyCount,hits,maxLevel+'%',((performance.now()-startAt)/1000).toFixed(1)+'s'].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
+ $('rows').prepend(tr);$('history').hidden=false;$('empty').hidden=true;
+}
+$('start').onclick=start;$('stop').onclick=stop;$('round').onclick=saveRound;
+$('reset').onclick=()=>{historyCount=0;$('rows').innerHTML='';$('history').hidden=true;$('empty').hidden=false;if(stream){hits=0;maxLevel=0;$('hits').textContent='0';$('max').textContent='0%';}};
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
+</script>
+</body></html>
