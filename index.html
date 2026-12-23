@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 5px;b
    <div class="stat"><span class="label">ระดับเสียงสูงสุด</span><strong id="max">0%</strong></div>
    <div class="stat"><span class="label">สถานะเสียง</span><strong id="sound" style="font-size:18px">เงียบ</strong></div>
   </div>
-  <div class="result"><div class="big" id="interpret">รอเสียงลูกเต๋า…</div><p id="detail">กดเปิดไมโครโฟน แล้ววางมือถือใกล้ถ้วยไฮโล</p></div>
+  <div class="result"><div class="big" id="interpret">รอเสียงลูกเต๋า…</div><p id="detail">กดเปิดไมโครโฟน แล้ววางมือถือใกล้ถ้วยไฮโล</p><div class="stat" style="margin-top:12px"><span class="label">🎯 ผลเดาจากรูปแบบเสียง (ทดลอง)</span><strong id="guess" style="font-size:28px">ยังไม่มีผลเดา</strong><p class="note" id="guessDetail">รอเสียงเขย่าและเสียงลูกเต๋าหยุดก่อน</p></div></div>
  </section>
  <section class="card">
   <h3 style="margin:0 0 10px">🎯 ความน่าจะเป็นตามทฤษฎี</h3>
@@ -59,11 +59,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 5px;b
   <div id="empty" class="note">ยังไม่มีรอบที่บันทึก</div>
   <table id="history" hidden><thead><tr><th>รอบ</th><th>เสียงกระแทก</th><th>เสียงสูงสุด</th><th>เวลา</th></tr></thead><tbody id="rows"></tbody></table>
  </section>
- <section class="card warn"><b>ข้อจำกัดสำคัญ</b><p class="note">ไมโครโฟนตรวจจับได้เพียงความดังและจังหวะเสียง ไม่สามารถอ่านแต้มบนหน้าลูกเต๋าจากเสียงได้อย่างน่าเชื่อถือ จึงไม่แสดงแต้ม 3 ลูกหรือฟันธงสูง–ต่ำจากเสียง ผลอาจถูกรบกวนจากเสียงพูด เพลง และเสียงรอบข้าง</p><p class="note">การเปิดไมโครโฟนบนมือถือจำเป็นต้องเปิดหน้าเว็บผ่าน HTTPS และอนุญาตสิทธิ์ไมโครโฟนทั้งใน Android และเบราว์เซอร์ หากเบราว์เซอร์ Vivo ยังเปิดไม่ได้ ให้ลองเปิดลิงก์ HTTPS เดียวกันใน Google Chrome</p></section>
+ <section class="card warn"><b>ข้อจำกัดสำคัญ</b><p class="note">ระบบจะแสดงคำเดา สูง/ต่ำ จากจำนวนจังหวะและความดังที่ตรวจพบ เมื่อเสียงเงียบต่อเนื่องประมาณ 1.8 วินาที แต่เสียงไม่ได้บอกแต้มลูกเต๋าโดยตรง ผลจึงเป็นการเดาเพื่อความสนุก ไม่ใช่การอ่านแต้มจริงหรือการทำนายที่เชื่อถือได้ และอาจถูกรบกวนจากเสียงพูด เพลง และเสียงรอบข้าง</p><p class="note">การเปิดไมโครโฟนบนมือถือจำเป็นต้องเปิดหน้าเว็บผ่าน HTTPS และอนุญาตสิทธิ์ไมโครโฟนทั้งใน Android และเบราว์เซอร์ หากเบราว์เซอร์ Vivo ยังเปิดไม่ได้ ให้ลองเปิดลิงก์ HTTPS เดียวกันใน Google Chrome</p></section>
  <div class="foot">ทำงานภายในเบราว์เซอร์ · ไม่ส่งเสียงไปยังเซิร์ฟเวอร์</div>
 </main>
 <script>
-let stream=null,ctx=null,analyser=null,raf=0,startAt=0,elapsed=0,hits=0,maxLevel=0,lastHit=0,historyCount=0;
+let stream=null,ctx=null,analyser=null,raf=0,startAt=0,elapsed=0,hits=0,maxLevel=0,lastHit=0,historyCount=0,lastSoundAt=0,impactLevels=[],roundFinished=false;
 const $=id=>document.getElementById(id);
 function setStatus(t,live){$('status').textContent=t;$('dot').classList.toggle('live',!!live)}
 async function start(){
@@ -85,7 +85,7 @@ async function start(){
   ctx=new AudioCtx();await ctx.resume();
   analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.25;
   ctx.createMediaStreamSource(stream).connect(analyser);
-  startAt=performance.now();elapsed=0;hits=0;maxLevel=0;lastHit=0;
+  startAt=performance.now();elapsed=0;hits=0;maxLevel=0;lastHit=0;lastSoundAt=0;impactLevels=[];roundFinished=false;$('guess').textContent='กำลังฟังเสียง';$('guessDetail').textContent='รอเสียงกระแทกและช่วงเงียบเพื่อสรุปรอบ';
   $('hits').textContent='0';$('max').textContent='0%';$('duration').textContent='0.0s';
   $('start').disabled=true;$('stop').disabled=false;$('round').disabled=false;setStatus('กำลังฟังเสียง…',true);
   $('detail').textContent='เปิดไมโครโฟนสำเร็จ วางมือถือใกล้ถ้วยไฮโล';
@@ -107,7 +107,10 @@ function loop(){
  let rms=Math.sqrt(sum/data.length),pct=Math.min(100,Math.round(rms*320));
  maxLevel=Math.max(maxLevel,pct);
  const now=performance.now();
- if(pct>17 && now-lastHit>230){hits++;lastHit=now;$('hits').textContent=hits;}
+ if(pct>17){lastSoundAt=now;}
+ if(pct>17 && now-lastHit>230){hits++;lastHit=now;impactLevels.push(pct);$('hits').textContent=hits;}
+ // เมื่อเสียงเงียบต่อเนื่อง 1.8 วินาที ให้สรุปเป็นการเดาแบบทดลองหนึ่งครั้ง
+ if(hits>=2 && !roundFinished && lastSoundAt && now-lastSoundAt>1800){finishGuess();roundFinished=true;}
  $('bar').style.width=pct+'%';$('level').textContent=pct+'%';$('max').textContent=maxLevel+'%';
  $('duration').textContent=((now-startAt)/1000).toFixed(1)+'s';
  $('sound').textContent=pct>25?'ดังมาก':pct>10?'มีเสียง':'เงียบ';
@@ -115,12 +118,22 @@ function loop(){
  $('detail').textContent='ตรวจพบจังหวะเสียงกระแทกสะสม '+hits+' ครั้ง (เป็นค่าประมาณ)';
  raf=requestAnimationFrame(loop);
 }
+function finishGuess(){
+ // ใช้จำนวนจังหวะและความดังเป็นเพียงตัวแปรสร้างคำเดา ไม่ใช่การอ่านแต้มจริงจากเสียง
+ const avg=impactLevels.length?impactLevels.reduce((a,b)=>a+b,0)/impactLevels.length:0;
+ const score=(hits*7 + Math.round(avg)*3 + Math.round((performance.now()-startAt)/1000))%2;
+ const result=score===0?'สูง':'ต่ำ';
+ $('guess').textContent='เดาว่าออก '+result;
+ $('guessDetail').textContent='สรุปจากรูปแบบเสียงที่จับได้ '+hits+' จังหวะ · ความมั่นใจไม่สามารถประเมินได้ เป็นการเดาเพื่อความสนุกเท่านั้น';
+ $('interpret').textContent='🎯 ผลเดารอบนี้: '+result;
+ $('detail').textContent='เสียงหยุดแล้ว ระบบแสดงผลเดาทดลอง (ไม่ใช่ผลยืนยัน)';
+}
 function stop(){
  if(raf)cancelAnimationFrame(raf);raf=0;
  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
  if(ctx){ctx.close();ctx=null;}
  $('start').disabled=false;$('stop').disabled=true;$('round').disabled=true;setStatus('หยุดฟังแล้ว',false);
- $('interpret').textContent='หยุดการตรวจจับ';$('detail').textContent='กดเปิดไมโครโฟนเพื่อเริ่มรอบใหม่';
+ $('interpret').textContent='หยุดการตรวจจับ';$('detail').textContent='กดเปิดไมโครโฟนเพื่อเริ่มรอบใหม่';if(hits>=2&&!roundFinished){finishGuess();roundFinished=true;}
 }
 function saveRound(){
  historyCount++;let tr=document.createElement('tr');
